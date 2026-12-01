@@ -1,0 +1,9 @@
+.venv/
+tests/
+htmlcov/
+.pytest_cache/
+__pycache__/
+*.pyc
+.coverage
+uv.lock
+.python-version

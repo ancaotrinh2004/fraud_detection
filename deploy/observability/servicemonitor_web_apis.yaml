@@ -1,0 +1,38 @@
+# ServiceMonitors telling Prometheus to scrape the two Web APIs' /metrics endpoints
+# (Web API metrics: req/s, request count, failures).
+#
+# Placed in the ml-serving namespace next to the Services. The prometheus-operator
+# watches all namespaces, and Prometheus is configured with
+# serviceMonitorSelectorNilUsesHelmValues=false, so these are discovered without any
+# extra release label.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: feature-retrieval-api
+  namespace: ml-serving
+  labels:
+    app.kubernetes.io/name: feature-retrieval-api
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: feature-retrieval-api
+  endpoints:
+    - port: http          # Service port name (80 -> pod http)
+      path: /metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: drift-detection-api
+  namespace: ml-serving
+  labels:
+    app.kubernetes.io/name: drift-detection-api
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: drift-detection-api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

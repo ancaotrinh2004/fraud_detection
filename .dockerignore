@@ -1,0 +1,17 @@
+# Keep the Docker build context small and reproducible.
+generated_data/
+docs/
+tests/
+.venv/
+.git/
+**/__pycache__/
+*.pyc
+.env
+.pytest_cache/
+.ruff_cache/
+**/.venv/
+**/__pycache__/
+**/*.pyc
+docs/data_quality/data_docs/
+feature_store/gx/
+data_quality/gx/

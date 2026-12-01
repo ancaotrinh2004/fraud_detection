@@ -1,0 +1,31 @@
+# Strategic-merge patch for the ml-pipeline-ui (frontend) Deployment.
+#
+# The upstream image gcr.io/ml-pipeline/frontend:* is GONE (gcr.io sunset), so we
+# swap in Canonical's charmed mirror. That image is a "rock" (its entrypoint is
+# `pebble enter`, not node), so we ALSO:
+#   - override `command` with the real node entrypoint read from its pebble layer,
+#   - replace the exec[wget] probes (the rock has no `wget`) with httpGet /healthz,
+#   - set DISABLE_GKE_METADATA=true so the server does not try to reach the GKE
+#     metadata endpoint (http://metadata/...) on browser page loads — off GCP that
+#     unhandled fetch rejection crash-loops the UI ("failed to retrieve list of
+#     pipelines" in the browser even though the backend api-server is healthy).
+spec:
+  template:
+    spec:
+      containers:
+        - name: ml-pipeline-ui
+          image: docker.io/charmedkubeflow/frontend:2.3.0-111c139
+          command: ["node", "/server/dist/server.js", "/client/", "3000"]
+          env:
+            - name: DISABLE_GKE_METADATA
+              value: "true"
+          livenessProbe:
+            exec: null
+            httpGet:
+              path: /apis/v1beta1/healthz
+              port: 3000
+          readinessProbe:
+            exec: null
+            httpGet:
+              path: /apis/v1beta1/healthz
+              port: 3000

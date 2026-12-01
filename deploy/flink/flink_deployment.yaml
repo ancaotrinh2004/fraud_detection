@@ -1,0 +1,83 @@
+# FlinkDeployment (Application mode) for the windowed feature job.
+#
+# Runs processing.flink_jobs.windowed_features via the PyFlink PythonDriver on a
+# JobManager + TaskManager pair managed by the Flink Kubernetes Operator. The
+# optimization variant is chosen with FLINK_JOB_VARIANT (see
+# processing/flink_jobs/settings.py). This manifest runs the `full` variant
+# (dedup + late-arrival + burst handling together); to run another
+# variant, change metadata.name + FLINK_JOB_VARIANT and re-apply
+# (see docs/flink_streaming.md).
+#
+# Apply after the operator is Running and the image is loaded into Kind:
+#   kubectl apply -f deploy/flink/flink_deployment.yaml -n flink
+apiVersion: flink.apache.org/v1beta1
+kind: FlinkDeployment
+metadata:
+  name: fraud-features-full
+  namespace: flink
+spec:
+  image: fraud/flink-job:0.2.1
+  imagePullPolicy: IfNotPresent
+  flinkVersion: v1_20
+  serviceAccount: flink
+  flinkConfiguration:
+    taskmanager.numberOfTaskSlots: "3"
+    state.backend: hashmap
+    execution.checkpointing.interval: "30000"
+    # Point Flink at the container's python for both client and workers.
+    python.executable: /usr/bin/python3
+    python.client.executable: /usr/bin/python3
+    # Enable the REST flame graph for the UI backpressure screenshots.
+    rest.flamegraph.enabled: "true"
+  jobManager:
+    resource:
+      memory: "1024m"
+      cpu: 0.5
+  taskManager:
+    resource:
+      memory: "1536m"
+      cpu: 1
+  podTemplate:
+    spec:
+      containers:
+        - name: flink-main-container
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: fraud-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092
+            - name: KAFKA_SOURCE_TOPIC
+              value: transactions_stream
+            - name: KAFKA_FEATURES_TOPIC
+              value: transaction_features
+            # Fresh group id: a group with committed offsets at the topic end
+            # overrides the source's earliest() starting strategy, so the job
+            # reads nothing. A new group has no committed offsets, so earliest()
+            # applies and the existing events are (re)processed.
+            - name: KAFKA_GROUP_ID
+              value: fraud-flink-features-r1
+            - name: FLINK_JOB_VARIANT
+              value: full
+            # Demo-tuned windowing: the bounded ~100s event-time stream needs a
+            # watermark tolerance well below its span so windows actually fire.
+            # allowedLateness (60s) > window (30s) still demonstrates that late
+            # events keep updating an already-fired window (the late variant),
+            # while the baseline would drop them.
+            - name: FLINK_WINDOW_SECONDS
+              value: "30"
+            - name: FLINK_OUT_OF_ORDERNESS_SECONDS
+              value: "15"
+            - name: FLINK_ALLOWED_LATENESS_SECONDS
+              value: "60"
+            # Explicit so the app packages + installed deps are importable
+            # regardless of how the operator constructs the command.
+            - name: PYTHONPATH
+              value: /opt/flink/usrlib:/opt/flink/pydeps
+  job:
+    jarURI: local:///opt/flink/opt/flink-python-1.20.5.jar
+    entryClass: org.apache.flink.client.python.PythonDriver
+    args:
+      - "-pyclientexec"
+      - "/usr/bin/python3"
+      - "-pym"
+      - "processing.flink_jobs.windowed_features"
+    parallelism: 3
+    upgradeMode: stateless

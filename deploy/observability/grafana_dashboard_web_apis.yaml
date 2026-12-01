@@ -1,0 +1,111 @@
+# Grafana dashboard for the two Web APIs (Web API metrics:
+# request rate, request count, failures, latency). Delivered as a ConfigMap labelled
+# `grafana_dashboard` so the kube-prometheus-stack Grafana sidecar auto-imports it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-web-apis
+  namespace: observability
+  labels:
+    grafana_dashboard: "1"
+data:
+  web_apis.json: |
+    {
+      "annotations": {"list": []},
+      "editable": true,
+      "graphTooltip": 1,
+      "time": {"from": "now-30m", "to": "now"},
+      "timezone": "browser",
+      "title": "Fraud Web APIs — Request Metrics",
+      "uid": "fraud-web-apis",
+      "schemaVersion": 39,
+      "templating": {
+        "list": [
+          {
+            "name": "datasource",
+            "type": "datasource",
+            "query": "prometheus",
+            "current": {},
+            "hide": 0,
+            "label": "Data source"
+          }
+        ]
+      },
+      "panels": [
+        {
+          "title": "Request rate by API + endpoint (req/s)",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "uid": "${datasource}"},
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {"type": "prometheus", "uid": "${datasource}"},
+              "expr": "sum by (job, handler) (rate(http_requests_total{namespace=\"ml-serving\"}[2m]))",
+              "legendFormat": "{{job}} {{handler}}"
+            }
+          ]
+        },
+        {
+          "title": "Total requests by API",
+          "type": "stat",
+          "datasource": {"type": "prometheus", "uid": "${datasource}"},
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {"type": "prometheus", "uid": "${datasource}"},
+              "expr": "sum by (job) (http_requests_total{namespace=\"ml-serving\"})",
+              "legendFormat": "{{job}}"
+            }
+          ]
+        },
+        {
+          "title": "Failure rate 4xx/5xx (resp/s)",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "uid": "${datasource}"},
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+          "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {"type": "prometheus", "uid": "${datasource}"},
+              "expr": "sum by (job, status) (rate(http_requests_total{namespace=\"ml-serving\", status=~\"[45]..\"}[5m]))",
+              "legendFormat": "{{job}} {{status}}"
+            }
+          ]
+        },
+        {
+          "title": "p95 latency by API (s)",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "uid": "${datasource}"},
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+          "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {"type": "prometheus", "uid": "${datasource}"},
+              "expr": "histogram_quantile(0.95, sum by (le, job) (rate(http_request_duration_seconds_bucket{namespace=\"ml-serving\"}[5m])))",
+              "legendFormat": "{{job}} p95"
+            }
+          ]
+        },
+        {
+          "title": "Requests by status code (req/s)",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "uid": "${datasource}"},
+          "gridPos": {"h": 8, "w": 24, "x": 0, "y": 16},
+          "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {"type": "prometheus", "uid": "${datasource}"},
+              "expr": "sum by (job, status) (rate(http_requests_total{namespace=\"ml-serving\"}[2m]))",
+              "legendFormat": "{{job}} {{status}}"
+            }
+          ]
+        }
+      ]
+    }

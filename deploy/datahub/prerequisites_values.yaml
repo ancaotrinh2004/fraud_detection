@@ -1,0 +1,35 @@
+# Values for datahub/datahub-prerequisites on the local Kind cluster.
+#
+# We reuse the platform infrastructure instead of the chart's bundled bitnami
+# components (which hit the Docker Hub "bitnami sunset" 404s):
+#   * Kafka  -> the existing Strimzi `fraud-kafka` cluster (kafka/zookeeper off).
+#   * SQL    -> the existing PostgreSQL in `data-platform` (mysql off).
+#   * Schema registry -> DataHub GMS INTERNAL (cp-schema-registry off).
+#   * Graph  -> Elasticsearch (neo4j off).
+#
+# So the ONLY prerequisite deployed here is a single-node search backend. Chart
+# 0.3.0 defaults to OpenSearch (ES-API compatible, DataHub speaks to it via the
+# elasticsearch host). We keep OpenSearch and DISABLE the legacy Elasticsearch
+# subchart: its ES 7.x image crashes on this host with a cgroup-v2 JVM
+# NullPointerException (CgroupInfo.getMountPoint()).
+
+# Legacy Elasticsearch off (crashes on cgroup v2); OpenSearch is the backend.
+# OpenSearch is left at chart defaults (its StatefulSet's volumeClaimTemplate is
+# immutable, so do not override persistence/replicas here after first install).
+elasticsearch:
+  enabled: false
+
+opensearch:
+  enabled: true
+
+# Everything else is provided by the platform — do not deploy the bundled copies.
+neo4j:
+  enabled: false
+kafka:
+  enabled: false
+zookeeper:
+  enabled: false
+mysql:
+  enabled: false
+cp-schema-registry:
+  enabled: false

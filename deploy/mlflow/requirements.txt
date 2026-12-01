@@ -1,0 +1,6 @@
+# MLflow tracking + model-registry server image dependencies.
+# This is an off-the-shelf server (not a first-party uv component), so the pins
+# are declared here directly. Bump deliberately.
+mlflow==3.14.0
+psycopg2-binary==2.9.10
+boto3==1.35.99

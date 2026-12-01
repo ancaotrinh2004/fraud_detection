@@ -1,0 +1,48 @@
+# Stream-ingest job: push Flink transaction_features into the Feast ONLINE store
+# (Redis). Continuously consumes the Kafka features topic.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: feast-stream-online
+  namespace: data-platform
+  labels:
+    app: feast-stream-online
+    component: feast-stream-ingest
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: feast-stream-online
+  template:
+    metadata:
+      labels:
+        app: feast-stream-online
+        component: feast-stream-ingest
+    spec:
+      containers:
+        - name: stream-ingest
+          image: fraud/feast:0.1.0
+          imagePullPolicy: IfNotPresent
+          command: ["python", "stream_ingest.py", "--target", "online"]
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: fraud-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092
+            - name: KAFKA_FEATURES_TOPIC
+              value: transaction_features
+            - name: STREAM_INGEST_GROUP
+              value: feast-stream-online
+            - name: FEAST_PG_HOST
+              value: postgres.data-platform.svc.cluster.local
+            - name: FEAST_PG_PORT
+              value: "5432"
+            - name: FEAST_REDIS_CONNECTION
+              value: redis.ml-serving.svc.cluster.local:6379
+          envFrom:
+            - secretRef:
+                name: postgres-credentials
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 512Mi

@@ -1,0 +1,43 @@
+[project]
+name = "feature-retrieval-api"
+version = "0.1.0"
+description = "Async FastAPI service serving online features by customer id."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "feast[postgres,redis]>=0.64,<0.65",
+    "httpx>=0.27",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.27",
+    "opentelemetry-instrumentation-fastapi>=0.48b0",
+    "opentelemetry-sdk>=1.27",
+    "prometheus-fastapi-instrumentator>=7",
+    "psycopg2-binary>=2.9.12",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "uvicorn[standard]>=0.30",
+]
+
+[dependency-groups]
+dev = [
+    "locust>=2.45.0",
+    "pytest>=8",
+    "pytest-asyncio>=0.23",
+    "pytest-cov>=5",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "--cov=feature_retrieval_api --cov-report=term-missing --cov-report=html"
+
+[tool.coverage.run]
+source = ["feature_retrieval_api"]
+
+[tool.coverage.report]
+show_missing = true
+# Exclude the lazy Feast import path (exercised only against a live store in-cluster).
+exclude_lines = [
+    "pragma: no cover",
+    "from feast import FeatureStore",
+]

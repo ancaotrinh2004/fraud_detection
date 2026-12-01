@@ -1,0 +1,35 @@
+# Feast feature store config for the fraud detection platform.
+#
+# Reuses the platform infrastructure:
+#   * registry      -> PostgreSQL, database `feast` (shareable by a deployed
+#                      feature server later).
+#   * offline store -> PostgreSQL `fraud_warehouse`, schema `gold`
+#                      (the DP3 feature table feat_customer_total_orders_90d).
+#   * online store  -> Redis in the cluster (namespace ml-serving).
+#
+# Secrets are NOT inlined: values come from environment variables
+# (source ./.env plus the Feast overrides). Feast expands ${VAR} at load time.
+project: fraud_detection
+provider: local
+
+registry:
+  registry_type: sql
+  path: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${FEAST_PG_HOST}:${FEAST_PG_PORT}/feast
+  cache_ttl_seconds: 60
+
+offline_store:
+  type: postgres
+  host: ${FEAST_PG_HOST}
+  port: ${FEAST_PG_PORT}
+  database: ${POSTGRES_DB}
+  db_schema: gold
+  user: ${POSTGRES_USER}
+  password: ${POSTGRES_PASSWORD}
+  # The platform Postgres has no TLS; psycopg v3 defaults to requiring SSL.
+  sslmode: disable
+
+online_store:
+  type: redis
+  connection_string: ${FEAST_REDIS_CONNECTION}
+
+entity_key_serialization_version: 3

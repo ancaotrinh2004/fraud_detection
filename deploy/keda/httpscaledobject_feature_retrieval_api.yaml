@@ -1,0 +1,27 @@
+# Autoscale the Feature Retrieval API by HTTP request rate.
+# Traffic reaching the KEDA HTTP interceptor with Host: feature-retrieval-api.keda is
+# routed to the feature-retrieval-api Service; KEDA scales the Deployment 1->5 as the
+# measured request rate crosses targetValue (req/s per replica).
+apiVersion: http.keda.sh/v1alpha1
+kind: HTTPScaledObject
+metadata:
+  name: feature-retrieval-api
+  namespace: ml-serving
+spec:
+  hosts:
+    - feature-retrieval-api.keda
+  scaleTargetRef:
+    name: feature-retrieval-api
+    kind: Deployment
+    apiVersion: apps/v1
+    service: feature-retrieval-api
+    port: 80
+  replicas:
+    min: 1
+    max: 5
+  scaledownPeriod: 30
+  scalingMetric:
+    requestRate:
+      granularity: 1s
+      targetValue: 20
+      window: 10s

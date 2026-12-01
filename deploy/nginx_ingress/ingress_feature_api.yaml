@@ -1,0 +1,37 @@
+# Feature Retrieval Web API behind the gateway:
+#   - item 4: the Web API is only reachable through the gateway host.
+#   - item 5: basic auth (username/password) + rate limiting at the gateway.
+#   - item 6: dedicated domain + HTTPS (TLS terminated here).
+# The referenced Secrets are created by secrets.sh (basic-auth htpasswd + TLS cert).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: feature-api
+  namespace: ml-serving
+  annotations:
+    # --- basic auth (item 5) ---
+    nginx.ingress.kubernetes.io/auth-type: basic
+    nginx.ingress.kubernetes.io/auth-secret: feature-api-basic-auth
+    nginx.ingress.kubernetes.io/auth-realm: "Fraud Platform - Feature API"
+    # --- rate limit (item 5): 5 req/s per client IP, small burst ---
+    nginx.ingress.kubernetes.io/limit-rps: "5"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "2"
+    # --- HTTPS (item 6): force TLS ---
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - api.fraud.local
+      secretName: feature-api-tls
+  rules:
+    - host: api.fraud.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: feature-retrieval-api
+                port:
+                  number: 80

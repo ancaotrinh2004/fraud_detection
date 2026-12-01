@@ -1,0 +1,21 @@
+# Helm values for strimzi/strimzi-kafka-operator on the local Kind cluster.
+#
+# The operator is installed into the `kafka` namespace and watches only that
+# namespace (single-tenant local setup — fewer cluster-wide RBAC objects). The
+# Kafka broker itself is declared as a Strimzi custom resource in
+# deploy/kafka/kafka_cluster.yaml, applied after the operator is Ready.
+
+# Watch only the namespace the operator lives in.
+watchNamespaces: []
+watchAnyNamespace: false
+
+# Modest footprint for Kind — the operator is a single reconciler pod.
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+# Keep the default image coordinates (quay.io/strimzi) so images resolve without
+# a private registry. Pinned by the chart version selected at install time.

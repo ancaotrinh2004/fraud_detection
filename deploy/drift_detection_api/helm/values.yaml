@@ -1,0 +1,47 @@
+# Values for the drift-detection-api chart.
+replicaCount: 2
+
+# KEDA HTTPScaledObject owns the replica count. Keep this true so Helm
+# does not set .spec.replicas (avoids a server-side-apply conflict with the HPA).
+autoscaling:
+  enabled: true
+
+image:
+  repository: fraud/drift-detection-api
+  tag: "0.1.0"
+  # Kind-loaded image: never try to pull from a registry.
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8000
+
+# Rolling update with a surge pod and zero unavailable = no-downtime deploys.
+# Combined with `helm upgrade --install --atomic` this auto-rolls-back a bad release.
+rollingUpdate:
+  maxSurge: 1
+  maxUnavailable: 0
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: "1"
+    memory: 256Mi
+
+# PSI drift thresholds (env-overridable, DDA_ prefix). The reference distribution is
+# baked into the image (reference_profile.json); no database is queried at runtime.
+drift:
+  psiWarn: "0.1"
+  psiAlert: "0.25"
+
+# OpenTelemetry OTLP endpoint (Jaeger collector, gRPC). Empty → tracing disabled.
+tracing:
+  otlpEndpoint: "jaeger-collector.observability.svc.cluster.local:4317"
+
+# Probe paths served by the app.
+probes:
+  livenessPath: /healthz
+  readinessPath: /readyz

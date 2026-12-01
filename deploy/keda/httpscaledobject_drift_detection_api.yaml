@@ -1,0 +1,26 @@
+# Autoscale the Drift Detection API by HTTP request rate.
+# Same request-rate scaler as the feature API; Host: drift-detection-api.keda routes to
+# the drift-detection-api Service and KEDA scales the Deployment 1->5 under load.
+apiVersion: http.keda.sh/v1alpha1
+kind: HTTPScaledObject
+metadata:
+  name: drift-detection-api
+  namespace: ml-serving
+spec:
+  hosts:
+    - drift-detection-api.keda
+  scaleTargetRef:
+    name: drift-detection-api
+    kind: Deployment
+    apiVersion: apps/v1
+    service: drift-detection-api
+    port: 80
+  replicas:
+    min: 1
+    max: 5
+  scaledownPeriod: 30
+  scalingMetric:
+    requestRate:
+      granularity: 1s
+      targetValue: 20
+      window: 10s

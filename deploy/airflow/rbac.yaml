@@ -1,0 +1,36 @@
+# Cross-namespace RBAC so the Airflow scheduler (LocalExecutor runs tasks in the
+# scheduler pod) can launch/manage the Spark job pods via KubernetesPodOperator
+# in the `data-platform` namespace.
+#
+# The scheduler pod uses the `airflow-scheduler` ServiceAccount (created by the
+# Helm chart in the `airflow` namespace); this Role/RoleBinding lives in
+# `data-platform` because that is where the Spark job pods run.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: airflow-pod-operator
+  namespace: data-platform
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create", "get", "list", "watch", "delete", "patch"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: airflow-pod-operator
+  namespace: data-platform
+subjects:
+  - kind: ServiceAccount
+    name: airflow-scheduler
+    namespace: airflow
+roleRef:
+  kind: Role
+  name: airflow-pod-operator
+  apiGroup: rbac.authorization.k8s.io

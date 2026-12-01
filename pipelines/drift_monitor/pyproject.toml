@@ -1,0 +1,11 @@
+[project]
+name = "drift-monitor"
+version = "0.1.0"
+description = "Data-drift monitor + retrain trigger for the data_drift_monitor Airflow DAG."
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "numpy>=1.26",
+    "psycopg2-binary>=2.9.12",
+    "prometheus-client>=0.20",
+    "requests>=2.31",
+]

@@ -1,0 +1,8 @@
+[project]
+name = "inference-kserve"
+version = "0.1.0"
+description = "KServe SDK tooling to declare the fraud-xgboost InferenceService."
+requires-python = ">=3.11"
+dependencies = [
+    "kserve>=0.13,<0.14",
+]

@@ -1,0 +1,99 @@
+# kube-prometheus-stack values for the fraud-detection Kind cluster.
+#
+# Tuned "slim" for a heavily-loaded 2-node Kind cluster: Alertmanager off, short
+# retention, modest resource requests. Provides:
+#   * Prometheus              — scrape + store metrics (Web APIs + compute telemetry)
+#   * node-exporter           — CPU / RAM / disk / network per node
+#   * kube-state-metrics      — k8s object state
+#   * Grafana                 — dashboards (admin creds from k8s Secret, not in code)
+#
+# Prometheus is configured to discover ServiceMonitors/PodMonitors in ANY namespace
+# (not just those carrying this release's Helm label), so the ml-serving Web API
+# ServiceMonitors are scraped without extra wiring.
+
+fullnameOverride: kps
+
+# Alertmanager not needed for the coursework proof — save memory.
+alertmanager:
+  enabled: false
+
+grafana:
+  enabled: true
+  # Admin credentials come from a k8s Secret created at install time (random
+  # password) — never hard-coded here.
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  # Dashboards live in the pod only; re-provisioned from ConfigMaps on restart.
+  persistence:
+    enabled: false
+  service:
+    type: ClusterIP
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+  # Pick up dashboard/datasource ConfigMaps we ship (labelled below).
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+    datasources:
+      enabled: true
+      label: grafana_datasource
+      searchNamespace: ALL
+
+prometheus:
+  prometheusSpec:
+    retention: 2d
+    # Discover monitors across all namespaces regardless of Helm release label.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    scrapeConfigSelectorNilUsesHelmValues: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 400Mi
+      limits:
+        memory: 1Gi
+    # Small persistent volume via the Kind local-path provisioner.
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 3Gi
+
+# node-exporter + kube-state-metrics provide the compute telemetry (kept on).
+prometheus-node-exporter:
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+    limits:
+      memory: 64Mi
+
+kube-state-metrics:
+  resources:
+    requests:
+      cpu: 20m
+      memory: 48Mi
+    limits:
+      memory: 128Mi
+
+# Trim control-plane scrape jobs that Kind does not expose, to avoid noisy targets.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+kubeEtcd:
+  enabled: false

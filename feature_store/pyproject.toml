@@ -1,0 +1,20 @@
+# Isolated uv project for the Feast feature store.
+#
+# Feast pins numpy>=2 / pyarrow>=21, which conflict with the root project's
+# classic stack (numpy<2, pyarrow<17, capped by Flink->Beam). To keep both
+# working, the feature store is its own uv project with its own virtualenv
+# (each service gets its own pyproject). Run Feast commands from
+# this directory: `cd feature_store && uv run feast apply`.
+[project]
+name = "fraud-feature-store"
+version = "0.1.0"
+description = "Feast feature store for the fraud detection platform (offline: Postgres, online: Redis)."
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "feast[postgres,redis]>=0.60",
+    "kafka-python>=2.0",
+    "psycopg2-binary>=2.9",
+]
+
+[tool.uv]
+package = false

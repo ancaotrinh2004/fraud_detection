@@ -1,0 +1,44 @@
+# grafana/loki-stack values for the fraud-detection Kind cluster (Logs).
+#
+# Loki (single-binary, filesystem storage) + Promtail (DaemonSet, tails every pod's logs).
+# Grafana and Prometheus from this chart are DISABLED — we reuse the kube-prometheus-stack
+# Grafana (Loki is wired in as a datasource) and its Prometheus.
+
+loki:
+  enabled: true
+  # Single binary, local filesystem storage — no object store needed on Kind.
+  persistence:
+    enabled: true
+    size: 3Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+    limits:
+      memory: 512Mi
+  config:
+    # Keep ~3 days of logs to bound disk on Kind.
+    table_manager:
+      retention_deletes_enabled: true
+      retention_period: 72h
+
+promtail:
+  enabled: true
+  # Tails all pod logs on each node and ships them to Loki with k8s labels
+  # (namespace, pod, container, app) so logs are filterable per service.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      memory: 192Mi
+
+# Reuse the existing Grafana + Prometheus (kube-prometheus-stack) — do not deploy again.
+grafana:
+  enabled: false
+prometheus:
+  enabled: false
+filebeat:
+  enabled: false
+fluent-bit:
+  enabled: false

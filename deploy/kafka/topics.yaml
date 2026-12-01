@@ -1,0 +1,42 @@
+# Kafka topics for the streaming fraud pipeline, managed by the Strimzi Topic
+# Operator. Applied after the Kafka cluster is Ready:
+#   kubectl apply -f deploy/kafka/topics.yaml -n kafka
+#
+# * transactions_stream  — raw transaction events from the streaming generator
+#   (KafkaSink), keyed by customer_id. Multiple partitions let the Flink job run
+#   with parallelism > 1 while preserving per-customer ordering within a key.
+# * transaction_features — windowed per-customer features emitted by the Flink
+#   job; the input the feature store materializes from.
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: transactions-stream
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: fraud-kafka
+spec:
+  # Strimzi topic names allow dots/underscores; the resource name must be a DNS
+  # label (hyphens), so the metadata name is hyphenated while the actual Kafka
+  # topic name is set explicitly below to match the generator config.
+  topicName: transactions_stream
+  partitions: 3
+  replicas: 1
+  config:
+    retention.ms: "86400000"      # 1 day is plenty for the local demo
+    segment.bytes: "1073741824"
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: transaction-features
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: fraud-kafka
+spec:
+  topicName: transaction_features
+  partitions: 3
+  replicas: 1
+  config:
+    retention.ms: "86400000"
+    segment.bytes: "1073741824"

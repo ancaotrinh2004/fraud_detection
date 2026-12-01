@@ -1,0 +1,29 @@
+# Base image dependencies for the KFP training components.
+# This is a component runtime image (not a first-party uv service), so the pins
+# are declared here directly. Bump deliberately and rebuild the image.
+#
+# - kfp: the v2 component runtime executor must be present in the base image.
+# - xgboost + dask + distributed: distributed XGBoost in the train step. dask and
+#   distributed versions MUST match.
+# - mlflow: pinned to the deployed server version (see deploy/mlflow/requirements.txt).
+# - deltalake: incremental data versioning — MERGE-upsert each training pull
+#   into a Delta table on MinIO; time travel reconstructs any past pull. 0.24.0 is
+#   validated against pyarrow 18.1.0 and the platform MinIO.
+#
+# xgboost is pinned to 2.0.3 ON PURPOSE: xgboost >= 2.1.0 declares a hard dependency
+# on nvidia-nccl-cu12 (a ~300 MB CUDA wheel) which is useless for CPU-only Dask
+# training and made the image build download ~300 MB over this host's slow link.
+# 2.0.3 keeps xgboost.dask.DaskXGBClassifier and pulls no NVIDIA/CUDA packages.
+kfp==2.7.0
+numpy==1.26.4
+pandas==2.2.3
+pyarrow==18.1.0
+scikit-learn==1.6.0
+xgboost==2.0.3
+dask==2024.12.1
+distributed==2024.12.1
+sqlalchemy==2.0.36
+psycopg2-binary==2.9.10
+mlflow==3.14.0
+joblib==1.4.2
+deltalake==0.24.0

@@ -1,0 +1,72 @@
+{
+  "dp1_bronze_not_empty": {
+    "observed": 900000.0,
+    "statement": "Bronze must be non-empty.",
+    "success": true
+  },
+  "dp1_keys_not_null": {
+    "observed": null,
+    "statement": "Key columns are never null.",
+    "success": true
+  },
+  "dp1_schema_evolution_columns": {
+    "observed": null,
+    "statement": "Schema-evolution v2 columns present.",
+    "success": true
+  },
+  "dp1_txn_id_unique": {
+    "observed": null,
+    "statement": "transaction_id is unique (dedup).",
+    "success": true
+  },
+  "dp2_fact_customer_ri": {
+    "observed": null,
+    "statement": "Every fact customer_id in current dim_customer.",
+    "success": true
+  },
+  "dp2_fact_merchant_ri": {
+    "observed": null,
+    "statement": "Every fact merchant_id in current dim_merchant.",
+    "success": true
+  },
+  "dp2_fact_not_empty": {
+    "observed": 900000.0,
+    "statement": "fact_transaction non-empty.",
+    "success": true
+  },
+  "dp2_fact_txn_unique": {
+    "observed": null,
+    "statement": "transaction_id unique in fact.",
+    "success": true
+  },
+  "dp2_scd2_single_current": {
+    "observed": null,
+    "statement": "Exactly one is_current row per customer_id.",
+    "success": true
+  },
+  "dp3_feat_amount_range": {
+    "observed": 0.27,
+    "statement": "total_amount_90d >= 0.",
+    "success": true
+  },
+  "dp3_feat_not_empty": {
+    "observed": 117075.0,
+    "statement": "Feature table non-empty.",
+    "success": true
+  },
+  "dp3_feat_one_row_per_customer": {
+    "observed": null,
+    "statement": "One feature row per customer_id.",
+    "success": true
+  },
+  "dp3_feat_orders_range": {
+    "observed": 1.0,
+    "statement": "total_orders_90d >= 1.",
+    "success": true
+  },
+  "dp3_feat_timestamps_not_null": {
+    "observed": null,
+    "statement": "event_timestamp / created not null.",
+    "success": true
+  }
+}

@@ -1,0 +1,48 @@
+# One-off producer Job: streams generated transactions into Kafka.
+#
+# Reuses the flink-job image (which also bundles the data_generator package and
+# kafka-python) but overrides the entrypoint to run the streaming generator with
+# the Kafka sink. Publishes ~20k events (with bursts, 5% late arrivals and 2%
+# duplicates) to the transactions_stream topic for the Flink job to consume.
+#
+# Run after the Kafka topics exist and the image is loaded into Kind:
+#   kubectl apply -f deploy/flink/producer_job.yaml -n flink
+#   kubectl wait --for=condition=complete job/transactions-producer -n flink --timeout=5m
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: transactions-producer
+  namespace: flink
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: transactions-producer
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: producer
+          image: fraud/flink-job:0.2.1
+          imagePullPolicy: IfNotPresent
+          command:
+            - python
+            - -m
+            - data_generator
+            - streaming
+            - --config
+            - /opt/flink/usrlib/data_generator/configs/kafka_stream.yaml
+            - --report-dir
+            - /tmp/reports
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: fraud-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092
+            - name: PYTHONPATH
+              value: /opt/flink/usrlib:/opt/flink/pydeps
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1Gi

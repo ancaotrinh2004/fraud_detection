@@ -1,0 +1,65 @@
+# Single-node Kafka cluster (KRaft mode) managed by the Strimzi operator.
+#
+# Kafka 4.x is KRaft-only (ZooKeeper was removed), so the cluster is declared as
+# a KafkaNodePool (one node acting as both controller and broker) plus a Kafka
+# resource with the node-pools + kraft feature annotations. Replication factors
+# are all 1 because this is a single-node local demo on Kind.
+#
+# Apply AFTER the Strimzi operator is Running:
+#   kubectl apply -f deploy/kafka/kafka_cluster.yaml -n kafka
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: dual-role
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: fraud-kafka
+spec:
+  replicas: 1
+  roles:
+    - controller
+    - broker
+  storage:
+    type: persistent-claim
+    size: 3Gi
+    deleteClaim: false
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: fraud-kafka
+  namespace: kafka
+  annotations:
+    strimzi.io/node-pools: enabled
+    strimzi.io/kraft: enabled
+spec:
+  kafka:
+    version: 4.2.0
+    metadataVersion: 4.2-IV1
+    # Internal PLAINTEXT listener consumed by the Flink job and the producer
+    # (both run inside the cluster). No external/TLS listener needed for the
+    # local demo — brokers are reached at
+    # fraud-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092.
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+    config:
+      # Single broker -> every replication factor must be 1.
+      offsets.topic.replication.factor: 1
+      transaction.state.log.replication.factor: 1
+      transaction.state.log.min.isr: 1
+      default.replication.factor: 1
+      min.insync.replicas: 1
+  # KRaft still requires the entityOperator for KafkaTopic/KafkaUser management.
+  entityOperator:
+    topicOperator: {}
+    userOperator: {}

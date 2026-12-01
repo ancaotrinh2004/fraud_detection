@@ -1,0 +1,35 @@
+# Helm values for ingress-nginx on the local Kind cluster.
+#
+# The `fraud-detection` Kind cluster was created WITHOUT host port mappings for
+# 80/443 and without the `ingress-ready` node label, so the controller is exposed
+# as a ClusterIP Service and reached from the host via `kubectl port-forward`
+# (see docs/deploy/nginx_ingress.md). Everything the gateway does — routing,
+# basic-auth, rate limiting, TLS termination — works identically behind the
+# port-forward.
+controller:
+  service:
+    # LoadBalancer would stay <pending> on Kind; ClusterIP + port-forward instead.
+    type: ClusterIP
+  ingressClassResource:
+    name: nginx
+    enabled: true
+    default: true            # Ingress objects need no explicit ingressClassName
+  watchIngressWithoutClass: true
+  # Keep it light on the already-loaded cluster.
+  admissionWebhooks:
+    enabled: false           # skip the validating webhook (avoids webhook races)
+  metrics:
+    enabled: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  config:
+    # Allow the rate-limit annotations used on the Web API ingress to take effect
+    # even for a single client during the load-test demo.
+    limit-req-status-code: "429"
+defaultBackend:
+  enabled: false

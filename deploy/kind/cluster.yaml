@@ -1,0 +1,31 @@
+# Kind cluster definition for the fraud detection platform.
+#
+# Single control-plane + one worker keeps the laptop footprint small while still
+# exercising a multi-node kube-proxy setup. Host port mappings expose the data
+# platform services (MinIO API/console, PostgreSQL) directly on localhost so the
+# local data generator and DBeaver can reach them without kubectl port-forward.
+#
+# The NodePort values below are wired to these host ports:
+#   localhost:9000 -> MinIO S3 API      (NodePort 30900)
+#   localhost:9001 -> MinIO console      (NodePort 30901)
+#   localhost:5432 -> PostgreSQL         (NodePort 30432)
+#
+# Recreate with: kind create cluster --config deploy/kind/cluster.yaml
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: fraud-detection
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.27.3
+    extraPortMappings:
+      - containerPort: 30900
+        hostPort: 9000
+        protocol: TCP
+      - containerPort: 30901
+        hostPort: 9001
+        protocol: TCP
+      - containerPort: 30432
+        hostPort: 5432
+        protocol: TCP
+  - role: worker
+    image: kindest/node:v1.27.3

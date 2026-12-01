@@ -1,0 +1,20 @@
+# Registers Loki as a Grafana datasource (Logs behind Grafana).
+# The kube-prometheus-stack Grafana sidecar auto-imports ConfigMaps labelled
+# `grafana_datasource`, so no Grafana restart is needed.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasource-loki
+  namespace: observability
+  labels:
+    grafana_datasource: "1"
+data:
+  loki_datasource.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Loki
+        type: loki
+        access: proxy
+        url: http://loki.observability.svc.cluster.local:3100
+        isDefault: false
+        editable: true

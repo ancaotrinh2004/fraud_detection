@@ -1,0 +1,6 @@
+apiVersion: v2
+name: drift-detection-api
+description: Async FastAPI service scoring feature drift with PSI.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

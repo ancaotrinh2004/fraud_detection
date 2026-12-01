@@ -1,0 +1,61 @@
+[project]
+name = "drift-detection-api"
+version = "0.1.0"
+description = "Async FastAPI service scoring feature drift with PSI."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "numpy>=1.26",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.27",
+    "opentelemetry-instrumentation-fastapi>=0.48b0",
+    "opentelemetry-sdk>=1.27",
+    "prometheus-fastapi-instrumentator>=7",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "uvicorn[standard]>=0.30",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "hypothesis>=6.156.6",
+    "mutmut>=3.6.0",
+    "psycopg2-binary>=2.9.12",
+    "pytest>=8",
+    "pytest-asyncio>=0.23",
+    "pytest-cov>=5",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["."]
+testpaths = ["tests"]
+# Coverage is opt-in (run explicitly, e.g.
+# `uv run pytest --cov=drift_detection_api --cov-report=term-missing`) so that
+# `mutmut` — which drives pytest itself — is not fed the coverage flags.
+addopts = ""
+
+[tool.coverage.run]
+source = ["drift_detection_api"]
+
+[tool.coverage.report]
+show_missing = true
+exclude_lines = ["pragma: no cover"]
+
+# Mutation testing. Target the PSI scoring core — the pure,
+# heavily-tested logic — and kill mutants with the drift + property test suites.
+# Run: `uv run mutmut run` then `uv run mutmut results` (score in docs/testing.md).
+[tool.mutmut]
+# Copy the whole package (so intra-package imports resolve) but only mutate the
+# PSI scoring core; every other module is excluded from mutation.
+source_paths = ["drift_detection_api"]
+do_not_mutate = [
+    "drift_detection_api/__init__.py",
+    "drift_detection_api/config.py",
+    "drift_detection_api/main.py",
+    "drift_detection_api/models.py",
+    "drift_detection_api/observability.py",
+    "drift_detection_api/reference.py",
+]
+# Kill mutants with the pure-logic suites only (no HTTP app / baked JSON needed).
+pytest_add_cli_args_test_selection = ["tests/test_drift.py", "tests/test_properties.py"]

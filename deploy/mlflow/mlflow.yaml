@@ -1,0 +1,123 @@
+# MLflow tracking + model-registry server.
+#
+# Backend store  : PostgreSQL database `mlflow` (platform Postgres, data-platform).
+# Artifact store : MinIO bucket `mlflow`, served in **proxied** mode
+#                  (--artifacts-destination s3://mlflow/ --serve-artifacts) so ONLY
+#                  this server holds MinIO creds; clients (KFP train step, inference)
+#                  use the `mlflow-artifacts:/` scheme with just MLFLOW_TRACKING_URI.
+#
+# Secret `mlflow-credentials` (BACKEND_STORE_URI, AWS_ACCESS_KEY_ID,
+# AWS_SECRET_ACCESS_KEY) is created imperatively — see docs/deploy/mlflow.md — so
+# no credentials live in this file.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow
+  namespace: ml-serving
+  labels:
+    app: mlflow
+    component: model-registry
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mlflow
+  template:
+    metadata:
+      labels:
+        app: mlflow
+        component: model-registry
+    spec:
+      containers:
+        - name: mlflow
+          image: fraud/mlflow:0.1.0
+          imagePullPolicy: IfNotPresent
+          # `command` overrides the image ENTRYPOINT explicitly so a stale image
+          # tag can never inject unexpected baked-in args.
+          command:
+            - mlflow
+          args:
+            - server
+            - --host=0.0.0.0
+            - --port=5000
+            - --backend-store-uri=$(BACKEND_STORE_URI)
+            - --artifacts-destination=s3://mlflow/
+            - --serve-artifacts
+            # Single worker: MLflow 3.x spawns 4 uvicorn workers by default
+            # (~350 MB each) which OOMKills a 1Gi pod on this RAM-tight host. One
+            # worker is ample for a coursework registry.
+            - --workers=1
+            # MLflow 3.x host-header security middleware defaults to localhost-only,
+            # which rejects the kubelet health probe (pod-IP Host header) → crash
+            # loop. Allow all hosts — acceptable on this in-cluster dev Kind (no
+            # public ingress); restrict to the service FQDN in production.
+            - --allowed-hosts=*
+          env:
+            - name: BACKEND_STORE_URI
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow-credentials
+                  key: BACKEND_STORE_URI
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow-credentials
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow-credentials
+                  key: AWS_SECRET_ACCESS_KEY
+            # MinIO S3 endpoint reachable in-cluster (proxied uploads go through here).
+            - name: MLFLOW_S3_ENDPOINT_URL
+              value: http://minio.data-platform.svc.cluster.local:9000
+          ports:
+            - name: http
+              containerPort: 5000
+          # A single MLflow 3.x uvicorn worker bridges /health through a sync WSGI
+          # shim; the first requests after startup can take >1s, so the probes use
+          # generous timeouts/thresholds. The default timeoutSeconds=1 caused the
+          # liveness probe to time out ("context deadline exceeded") and crash-loop
+          # the pod even though the server was healthy.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              # A single MLflow 3.x uvicorn worker spikes during import + alembic
+              # migration; 1.5Gi was OOMKilled on this host (esp. while an old
+              # replica overlaps during a rolling restart), so give it 2Gi headroom.
+              memory: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow
+  namespace: ml-serving
+  labels:
+    app: mlflow
+spec:
+  type: ClusterIP
+  selector:
+    app: mlflow
+  ports:
+    - name: http
+      port: 5000
+      targetPort: 5000

@@ -1,0 +1,123 @@
+# Default (target-scale) configuration for the fraud detection data generator.
+# The generator is fully driven by this configuration.
+# Every injected data-quality problem below has a corresponding handler in the
+# downstream Spark (offline) / Flink (streaming) jobs.
+
+# ---------------------------------------------------------------------------
+# OFFLINE (batch) generator -> Bronze source (stored externally in MinIO).
+# ---------------------------------------------------------------------------
+offline:
+  seed: 42
+  days_history: 180              # 180 days of history
+  transactions_per_day: 5000     # ~900k transactions total (runnable on a laptop)
+
+  currencies: ["VND", "USD", "EUR", "JPY", "SGD"]
+  payment_methods: ["card", "wallet", "bank_transfer", "cod"]
+
+  # Skew: a few cities/categories dominate the distribution.
+  skew:
+    city_weights:
+      Ho_Chi_Minh: 40
+      Ha_Noi: 25
+      Da_Nang: 10
+      Can_Tho: 5
+      Hai_Phong: 4
+      Nha_Trang: 3
+      Hue: 2
+      Vung_Tau: 2
+      Da_Lat: 1
+      other: 8
+    category_weights:
+      electronics: 35
+      fashion: 20
+      grocery: 15
+      food_delivery: 12
+      travel: 6
+      entertainment: 5
+      home: 4
+      other: 3
+
+  # High cardinality: large distinct id spaces.
+  high_cardinality:
+    n_customers: 120000
+    n_products: 45000
+    n_merchants: 8000
+    emit_unique_device_id: true
+
+  # Schema evolution: partitions before day 120 use schema v1 (missing the v2
+  # columns -> nulls in old partitions); day 120 onward use schema v2.
+  schema_evolution:
+    evolution_day: 120
+    v2_added_columns: ["device_type", "app_version", "channel"]
+
+  # Duplicate rate: +2% exact-duplicate rows.
+  duplicates:
+    rate: 0.02
+
+  # Data drift: from day 135 onward the transaction-amount
+  # distribution drifts upward (lognormal mean 3.0 -> 3.6, ~+80% amount) and
+  # widens (sigma x1.25), while `food_delivery` grows as a share of activity.
+  # The shift ramps linearly to full magnitude on the last day, so recent
+  # partitions differ statistically from older ones — the population drift the
+  # online PSI monitor (drift-detection API / data_drift_monitor DAG) detects.
+  drift:
+    enabled: true
+    start_day: 135
+    amount_mean_shift: 0.6
+    amount_sigma_scale: 1.25
+    drift_category: food_delivery
+    category_weight_boost: 25
+
+  # External store simulating another department's source for Bronze ingestion.
+  # Secrets are referenced by env-var name, never inlined.
+  sink:
+    kind: local                  # switch to "minio" once MinIO is deployed
+    options:
+      base_path: "generated_data/offline"
+      # minio example (kind: minio):
+      # endpoint_url_env: MINIO_ENDPOINT_URL
+      # access_key_env: MINIO_ACCESS_KEY
+      # secret_key_env: MINIO_SECRET_KEY
+      # bucket: raw-transactions
+      # prefix: offline
+
+# ---------------------------------------------------------------------------
+# STREAMING generator -> real-time event stream (Kafka topic).
+# ---------------------------------------------------------------------------
+streaming:
+  seed: 42
+  n_events: 200000
+  base_rate_per_second: 200.0
+
+  currencies: ["VND", "USD", "EUR", "JPY", "SGD"]
+  payment_methods: ["card", "wallet", "bank_transfer", "cod"]
+
+  high_cardinality:
+    n_customers: 120000
+    n_products: 45000
+    n_merchants: 8000
+    emit_unique_device_id: true
+
+  # Burst: every 20k events, spike the rate 8x for 2k events.
+  burst:
+    every_n_events: 20000
+    burst_multiplier: 8.0
+    burst_length_events: 2000
+
+  # Late arrivals: 5% of events are delayed by 30s..600s.
+  late_arrival:
+    rate: 0.05
+    min_delay_seconds: 30
+    max_delay_seconds: 600
+
+  # Duplicate rate: +1.5% duplicate events.
+  duplicates:
+    rate: 0.015
+
+  sink:
+    kind: local                  # switch to "kafka" once Kafka/Strimzi is deployed
+    options:
+      base_path: "generated_data/streaming"
+      # kafka example (kind: kafka):
+      # bootstrap_servers_env: KAFKA_BOOTSTRAP_SERVERS
+      # topic: transactions

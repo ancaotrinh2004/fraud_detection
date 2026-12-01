@@ -1,0 +1,104 @@
+# Grafana dashboard for model/feature drift (data-drift monitoring).
+# Visualises the PSI gauges pushed by the `data_drift_monitor` Airflow DAG through the
+# Prometheus Pushgateway. Delivered as a ConfigMap the Grafana sidecar auto-imports.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-drift
+  namespace: observability
+  labels:
+    grafana_dashboard: "1"
+data:
+  feature_drift.json: |
+    {
+      "annotations": {"list": []},
+      "editable": true,
+      "graphTooltip": 1,
+      "time": {"from": "now-6h", "to": "now"},
+      "timezone": "browser",
+      "title": "Feature Drift — PSI Monitor",
+      "uid": "fraud-feature-drift",
+      "schemaVersion": 39,
+      "templating": {
+        "list": [
+          {"name": "datasource", "type": "datasource", "query": "prometheus", "current": {}, "label": "Data source"}
+        ]
+      },
+      "panels": [
+        {
+          "title": "Drift status",
+          "type": "stat",
+          "datasource": {"type": "prometheus", "uid": "${datasource}"},
+          "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
+          "fieldConfig": {
+            "defaults": {
+              "mappings": [
+                {"type": "value", "options": {"0": {"text": "STABLE", "color": "green"}}},
+                {"type": "value", "options": {"1": {"text": "DRIFT", "color": "red"}}}
+              ],
+              "thresholds": {"steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}
+            }
+          },
+          "options": {"colorMode": "background", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"]}},
+          "targets": [
+            {"refId": "A", "datasource": {"type": "prometheus", "uid": "${datasource}"},
+             "expr": "max(fraud_feature_drift_alert)", "legendFormat": "alert"}
+          ]
+        },
+        {
+          "title": "Max PSI (all features)",
+          "type": "stat",
+          "datasource": {"type": "prometheus", "uid": "${datasource}"},
+          "gridPos": {"h": 6, "w": 6, "x": 6, "y": 0},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short", "decimals": 4,
+              "thresholds": {"steps": [
+                {"color": "green", "value": null},
+                {"color": "yellow", "value": 0.1},
+                {"color": "red", "value": 0.25}
+              ]}
+            }
+          },
+          "options": {"colorMode": "value", "graphMode": "area", "reduceOptions": {"calcs": ["lastNotNull"]}},
+          "targets": [
+            {"refId": "A", "datasource": {"type": "prometheus", "uid": "${datasource}"},
+             "expr": "max(fraud_feature_drift_max_psi)", "legendFormat": "max PSI"}
+          ]
+        },
+        {
+          "title": "Rows scored (latest run)",
+          "type": "stat",
+          "datasource": {"type": "prometheus", "uid": "${datasource}"},
+          "gridPos": {"h": 6, "w": 6, "x": 12, "y": 0},
+          "fieldConfig": {"defaults": {"unit": "short"}},
+          "options": {"colorMode": "none", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"]}},
+          "targets": [
+            {"refId": "A", "datasource": {"type": "prometheus", "uid": "${datasource}"},
+             "expr": "max(fraud_feature_drift_observations)", "legendFormat": "rows"}
+          ]
+        },
+        {
+          "title": "PSI per feature over time",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "uid": "${datasource}"},
+          "gridPos": {"h": 10, "w": 18, "x": 0, "y": 6},
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short", "decimals": 4,
+              "custom": {"drawStyle": "line", "lineWidth": 2, "spanNulls": true},
+              "thresholds": {"steps": [
+                {"color": "green", "value": null},
+                {"color": "yellow", "value": 0.1},
+                {"color": "red", "value": 0.25}
+              ]}
+            }
+          },
+          "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "table", "calcs": ["lastNotNull", "max"]}},
+          "targets": [
+            {"refId": "A", "datasource": {"type": "prometheus", "uid": "${datasource}"},
+             "expr": "fraud_feature_drift_psi", "legendFormat": "{{feature}}"}
+          ]
+        }
+      ]
+    }

@@ -1,0 +1,122 @@
+# Helm values for apache-airflow/airflow chart 1.15.0 (Airflow 2.9.3) on Kind.
+#
+# Design goals for the resource-constrained local cluster:
+#   * LocalExecutor  -> no Celery workers / Redis / Flower (fewer pods).
+#   * Custom image with the DP1/DP2/DP3 DAGs baked in (preloaded via kind load).
+#   * Bundled PostgreSQL subchart as the dedicated Airflow metadata DB.
+#   * KubernetesPodOperator launches the Spark jobs in the data-platform ns
+#     (RBAC granted separately in deploy/airflow/rbac.yaml).
+
+executor: LocalExecutor
+
+# --- Custom image (DAGs baked in; never pulled from a registry on Kind) -------
+images:
+  airflow:
+    repository: fraud/airflow
+    tag: "0.2.0"
+    pullPolicy: IfNotPresent
+
+# DAGs come from the image, not git-sync / PVC.
+dags:
+  persistence:
+    enabled: false
+  gitSync:
+    enabled: false
+
+# --- Metadata database: bundled PostgreSQL subchart ---------------------------
+# Bitnami sunset the original `bitnami/postgresql` Docker Hub tags; the old
+# pinned tag now lives under the `bitnamilegacy` repo. Point the subchart there
+# and preload it with `kind load` (IfNotPresent). `allowInsecureImages` lets the
+# bitnami image-verification guard accept the non-default repository.
+global:
+  security:
+    allowInsecureImages: true
+postgresql:
+  enabled: true
+  image:
+    registry: docker.io
+    repository: bitnamilegacy/postgresql
+    tag: 16.1.0-debian-11-r15
+    pullPolicy: IfNotPresent
+  primary:
+    persistence:
+      enabled: true
+      size: 2Gi
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+
+# LocalExecutor needs neither Celery workers nor Redis nor Flower.
+redis:
+  enabled: false
+flower:
+  enabled: false
+
+# pgbouncer / statsd not needed for a single-node local setup.
+pgbouncer:
+  enabled: false
+statsd:
+  enabled: false
+
+# Stable webserver secret key (avoids pod restarts on redeploy).
+webserverSecretKeySecretName: airflow-webserver-secret
+
+# Reuse the scheduler service account (bound to the pod-operator Role in
+# data-platform by deploy/airflow/rbac.yaml). Chart default name is
+# `airflow-scheduler`; keep RBAC creation on so the SA is made.
+rbac:
+  create: true
+
+# --- Component sizing (Kind is small) -----------------------------------------
+scheduler:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+
+webserver:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  # Default admin login used only for the local UI proof screenshot.
+  defaultUser:
+    enabled: true
+    role: Admin
+    username: admin
+    password: admin
+    email: admin@example.com
+    firstName: Admin
+    lastName: User
+
+triggerer:
+  enabled: true
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+# DB migration + create-user run as plain Jobs (NOT helm hooks). With
+# `helm --wait`, hook jobs deadlock: helm waits for the scheduler to be ready
+# before running post-install hooks, but the scheduler's `wait-for-airflow-
+# migrations` init container blocks until the migration runs. `useHelmHooks:
+# false` makes them normal resources applied alongside the workloads.
+migrateDatabaseJob:
+  enabled: true
+  useHelmHooks: false
+  applyCustomEnv: false
+createUserJob:
+  useHelmHooks: false
+  applyCustomEnv: false

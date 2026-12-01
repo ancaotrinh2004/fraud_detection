@@ -1,0 +1,56 @@
+# Values for the feature-retrieval-api chart.
+replicaCount: 2
+
+# KEDA HTTPScaledObject owns the replica count. Keep this true so Helm
+# does not set .spec.replicas (avoids a server-side-apply conflict with the HPA).
+autoscaling:
+  enabled: true
+
+image:
+  repository: fraud/feature-retrieval-api
+  tag: "0.1.0"
+  # Kind-loaded image: never try to pull from a registry.
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8000
+
+# Rolling update with a surge pod and zero unavailable = no-downtime deploys.
+# Combined with `helm upgrade --install --atomic` this auto-rolls-back a bad release.
+rollingUpdate:
+  maxSurge: 1
+  maxUnavailable: 0
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
+
+# Feast wiring. Credentials come from an existing k8s Secret (never inlined).
+feast:
+  pgHost: postgres.data-platform.svc.cluster.local
+  pgPort: "5432"
+  # Offline store DB (parsed by feature_store.yaml; not connected for online reads).
+  pgDatabase: fraud_warehouse
+  redisConnection: redis.ml-serving.svc.cluster.local:6379
+  # Secret carrying POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB (registry = DB `feast`).
+  pgSecretName: postgres-credentials
+
+# ML inference engine (KServe custom predictor) predict URL. The predictor is deployed,
+# so this points at its Service; empty would degrade /predict to features-only.
+inference:
+  url: "http://fraud-predictor-predictor.ml-serving.svc.cluster.local/v1/models/fraud-predictor:predict"
+
+# OpenTelemetry OTLP endpoint (Jaeger collector, gRPC). Empty → tracing disabled.
+tracing:
+  otlpEndpoint: "jaeger-collector.observability.svc.cluster.local:4317"
+
+# Probe paths served by the app.
+probes:
+  livenessPath: /healthz
+  readinessPath: /readyz

@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "feature-retrieval-api.name" . }}
+  labels:
+    {{- include "feature-retrieval-api.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  # When autoscaling is enabled, KEDA/HPA owns .spec.replicas — Helm must NOT set it,
+  # otherwise server-side-apply conflicts with kube-controller-manager (scale subresource).
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ .Values.rollingUpdate.maxSurge }}
+      maxUnavailable: {{ .Values.rollingUpdate.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "feature-retrieval-api.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "feature-retrieval-api.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.targetPort }}
+          env:
+            # Feast endpoints (not secrets).
+            - name: FEAST_PG_HOST
+              value: {{ .Values.feast.pgHost | quote }}
+            - name: FEAST_PG_PORT
+              value: {{ .Values.feast.pgPort | quote }}
+            - name: FEAST_REDIS_CONNECTION
+              value: {{ .Values.feast.redisConnection | quote }}
+            # Feast credentials from the existing Secret (never inlined).
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.feast.pgSecretName }}
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.feast.pgSecretName }}
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.feast.pgSecretName }}
+                  key: POSTGRES_DB
+            {{- if .Values.inference.url }}
+            - name: FRA_INFERENCE_URL
+              value: {{ .Values.inference.url | quote }}
+            {{- end }}
+            {{- if .Values.tracing.otlpEndpoint }}
+            # OpenTelemetry → Jaeger (empty until the tracing backend exists).
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.tracing.otlpEndpoint | quote }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.livenessPath }}
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readinessPath }}
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

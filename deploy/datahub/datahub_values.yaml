@@ -1,0 +1,103 @@
+# Values for datahub/datahub (chart 1.0.3, app v1.6.0) on the local Kind cluster.
+#
+# Wired to the existing platform infrastructure (no bundled bitnami services):
+#   * Search/graph -> OpenSearch from datahub-prerequisites (elasticsearch host).
+#   * Kafka        -> the Strimzi `fraud-kafka` cluster.
+#   * SQL store    -> the PostgreSQL in `data-platform`, database `datahub`.
+#   * Schema reg.  -> DataHub GMS INTERNAL (no cp-schema-registry).
+#   * Graph        -> Elasticsearch impl (Neo4j disabled).
+# Metadata-service auth is disabled (local single-tenant demo).
+
+global:
+  graph_service_impl: elasticsearch
+  datahub_analytics_enabled: true
+
+  elasticsearch:
+    host: "opensearch-cluster-master"
+    port: "9200"
+    useSSL: "false"
+
+  kafka:
+    bootstrap:
+      server: "fraud-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092"
+    schemaregistry:
+      # DataHub's own schema registry inside GMS — no external one needed.
+      type: INTERNAL
+      url: "http://datahub-datahub-gms:8080/schema-registry/api/"
+
+  sql:
+    datasource:
+      host: "postgres.data-platform.svc.cluster.local:5432"
+      hostForpostgresqlClient: "postgres.data-platform.svc.cluster.local"
+      port: "5432"
+      url: "jdbc:postgresql://postgres.data-platform.svc.cluster.local:5432/datahub"
+      driver: "org.postgresql.Driver"
+      username: "fraud"
+      password:
+        secretRef: "datahub-postgres-secret"
+        secretKey: "postgres-password"
+
+  datahub:
+    metadata_service_authentication:
+      enabled: false
+
+# --- Setup jobs: Postgres (not MySQL), OpenSearch indices, Kafka topics -------
+postgresqlSetupJob:
+  enabled: true
+mysqlSetupJob:
+  enabled: false
+elasticsearchSetupJob:
+  enabled: true
+kafkaSetupJob:
+  enabled: true
+  # Single Strimzi broker -> every topic must be replication factor 1.
+  extraEnvs:
+    - name: DATAHUB_ANALYTICS_ENABLED
+      value: "true"
+
+datahub-system-update:
+  enabled: true
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+
+# --- Core services ------------------------------------------------------------
+datahub-gms:
+  enabled: true
+  resources:
+    requests:
+      cpu: 300m
+      memory: 1Gi
+    limits:
+      memory: 2Gi
+
+datahub-frontend:
+  enabled: true
+  resources:
+    requests:
+      cpu: 150m
+      memory: 512Mi
+    limits:
+      memory: 1280Mi
+
+acryl-datahub-actions:
+  enabled: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 768Mi
+
+# Consumers run embedded in GMS (standalone consumers disabled to save pods).
+datahub-mae-consumer:
+  enabled: false
+datahub-mce-consumer:
+  enabled: false
+
+# Neo4j is not used (graph_service_impl = elasticsearch).
+neo4j:
+  enabled: false

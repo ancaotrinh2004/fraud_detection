@@ -1,0 +1,87 @@
+# Streaming generator configuration that publishes to Kafka.
+#
+# Same schema as sample.yaml, but the streaming sink is `kafka`, targeting the
+# `transactions_stream` topic on the Strimzi cluster. Run inside the cluster (so
+# KAFKA_BOOTSTRAP_SERVERS resolves the in-cluster bootstrap):
+#   python -m data_generator streaming --config data_generator/configs/kafka_stream.yaml
+#
+# The offline block is present only to satisfy the config loader; the producer
+# Job runs the `streaming` command, which ignores it.
+
+offline:
+  seed: 7
+  days_history: 1
+  transactions_per_day: 100
+
+  currencies: ["VND", "USD", "EUR"]
+  payment_methods: ["card", "wallet", "bank_transfer", "cod"]
+
+  skew:
+    city_weights:
+      Ho_Chi_Minh: 40
+      Ha_Noi: 25
+      Da_Nang: 10
+      Can_Tho: 5
+      other: 20
+    category_weights:
+      electronics: 35
+      fashion: 20
+      grocery: 15
+      food_delivery: 12
+      other: 18
+
+  high_cardinality:
+    n_customers: 2000
+    n_products: 800
+    n_merchants: 150
+    emit_unique_device_id: true
+
+  schema_evolution:
+    evolution_day: 6
+    v2_added_columns: ["device_type", "app_version", "channel"]
+
+  duplicates:
+    rate: 0.02
+
+  sink:
+    kind: local
+    options:
+      base_path: "generated_data/offline"
+
+streaming:
+  seed: 7
+  n_events: 20000
+  base_rate_per_second: 200.0
+
+  currencies: ["VND", "USD", "EUR"]
+  payment_methods: ["card", "wallet", "bank_transfer", "cod"]
+
+  high_cardinality:
+    n_customers: 2000
+    n_products: 800
+    n_merchants: 150
+    emit_unique_device_id: true
+
+  # Bursty emission — every 1000 events the rate spikes 8x for 200 events.
+  burst:
+    every_n_events: 1000
+    burst_multiplier: 8.0
+    burst_length_events: 200
+
+  # 5% of events arrive late (event_timestamp pushed 30-600s into the past).
+  late_arrival:
+    rate: 0.05
+    min_delay_seconds: 30
+    max_delay_seconds: 600
+
+  # 2% exact duplicates (same event_id) — exercised by the dedup variant.
+  duplicates:
+    rate: 0.02
+
+  # Publish to the Strimzi topic, keyed by customer_id for per-key ordering.
+  sink:
+    kind: kafka
+    options:
+      topic: transactions_stream
+      bootstrap_servers_env: KAFKA_BOOTSTRAP_SERVERS
+      key_field: customer_id

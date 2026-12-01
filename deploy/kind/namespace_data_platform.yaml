@@ -1,0 +1,10 @@
+# Shared namespace for the data platform layer (MinIO, PostgreSQL, later Spark
+# submit pods, Airflow, DataHub). k8s forbids underscores in namespace names, so
+# this is the one place we use a hyphenated name.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: data-platform
+  labels:
+    app.kubernetes.io/part-of: fraud-detection
+    layer: data-platform

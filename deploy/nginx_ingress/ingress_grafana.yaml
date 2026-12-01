@@ -1,0 +1,22 @@
+# Metrics + logs UI behind the gateway.
+# Grafana renders the Prometheus metrics dashboards AND the Loki logs (Explore ->
+# Loki), so both the metrics and logs "services" are reached through this one
+# gateway host. Ingress lives in the same namespace as the Grafana Service.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana
+  namespace: observability
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: grafana.fraud.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kps-grafana
+                port:
+                  number: 80

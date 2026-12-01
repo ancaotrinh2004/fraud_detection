@@ -1,0 +1,47 @@
+# One-off Job that promotes the registered fraud-xgboost booster to a stable MinIO
+# prefix (s3://mlflow/kserve/fraud-xgboost/model.bst) for KServe's xgboost runtime.
+# The publish_model.py script is mounted from a ConfigMap (see docs/deploy/inference_kserve.md).
+# Credentials come from the mlflow-credentials Secret (envFrom) — never inlined.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: publish-fraud-xgboost
+  namespace: ml-serving
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: publish
+          # kfp-trainer has xgboost 2.0.3 (matches the model) + mlflow 3.14; add boto3.
+          image: fraud/kfp-trainer:0.1.0
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c"]
+          args:
+            - pip install --no-cache-dir boto3 && python /scripts/publish_model.py
+          env:
+            - name: MLFLOW_TRACKING_URI
+              value: http://mlflow.ml-serving.svc.cluster.local:5000
+            - name: MLFLOW_S3_ENDPOINT_URL
+              value: http://minio.data-platform.svc.cluster.local:9000
+            - name: MODEL_NAME
+              value: fraud-xgboost
+            - name: MODEL_VERSION
+              value: "1"
+            - name: TARGET_BUCKET
+              value: mlflow
+            - name: TARGET_KEY_PREFIX
+              value: kserve/fraud-xgboost
+          # AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY for MinIO come from the Secret.
+          envFrom:
+            - secretRef:
+                name: mlflow-credentials
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+      volumes:
+        - name: script
+          configMap:
+            name: publish-model-script

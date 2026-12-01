@@ -1,0 +1,26 @@
+# Helm values for flink-kubernetes-operator on the local Kind cluster.
+#
+# The admission webhook is disabled (`webhook.create: false`) so the operator
+# does NOT require cert-manager — one fewer component to deploy for the local
+# demo. The operator still reconciles FlinkDeployment/FlinkSessionJob CRs; only
+# the validating/defaulting webhook is skipped.
+#
+# Installed into the `flink` namespace; watches that namespace (the streaming
+# jobs and the producer Job live there too).
+
+webhook:
+  create: false
+
+watchNamespaces:
+  - flink
+
+operatorPod:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+
+# Keep default image coordinates (ghcr.io/apache/flink-kubernetes-operator),
+# pinned by the chart version selected at install time.
