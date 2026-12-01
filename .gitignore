@@ -1,0 +1,66 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+kubeconfig
+*.kubeconfig
+secrets.yaml
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual environments (uv.lock is committed)
+.venv/
+venv/
+
+# Test and lint output
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+.mutmut-cache
+mutants/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Generated data
+/generated_data/
+/data_quality/gx/
+
+# MLflow local state
+mlruns/
+mlartifacts/
+mlflow.db
+
+# Spark local state
+metastore_db/
+spark-warehouse/
+derby.log
+
+# Helm packaged dependencies (Chart.lock is committed)
+*.tgz
+**/helm/charts/
+
+# Logs
+*.log
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
