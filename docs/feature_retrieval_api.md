@@ -95,4 +95,4 @@ xem [`autoscaling.md`](autoscaling.md). Báo cáo locust đầy đủ (biểu đ
 
 ---
 
-[← Danh mục tài liệu](README.md)
+

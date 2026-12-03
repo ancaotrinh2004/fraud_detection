@@ -113,4 +113,4 @@ Equivalence-partitioning / boundary-value trên batch size: batch rỗng → 422
 
 ---
 
-[← Danh mục tài liệu](README.md)
+

@@ -123,4 +123,4 @@ Kubeflow pipeline chuyển đúng các bước này thành các KFP component (l
 
 ---
 
-[← Danh mục tài liệu](README.md)
+

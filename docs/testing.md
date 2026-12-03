@@ -107,4 +107,3 @@ báo cáo SLA HTML (0% lỗi, ~78 req/s, `/features` p95 590 ms, `/predict` p95 
 
 ---
 
-[← Danh mục tài liệu](README.md)

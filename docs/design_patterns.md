@@ -66,4 +66,4 @@ Config và dữ liệu reference được mô hình hóa thành frozen dataclass
 
 ---
 
-[← Danh mục tài liệu](README.md)
+

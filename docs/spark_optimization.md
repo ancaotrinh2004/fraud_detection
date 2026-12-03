@@ -128,5 +128,3 @@ Bảng Bronze sau đó xuất hiện trong MinIO tại `lakehouse/bronze/raw_tra
 `_delta_log/`.
 
 ---
-
-[← Danh mục tài liệu](README.md)

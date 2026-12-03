@@ -102,4 +102,3 @@ khoảng một phút trước khi xem metrics/logs/traces để panel có dữ l
 
 ---
 
-[← Danh mục tài liệu](README.md)

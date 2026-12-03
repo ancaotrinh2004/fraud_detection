@@ -54,4 +54,3 @@ Sau khi ngừng tải, request rate về 0 và mỗi Deployment scale về `min=
 
 ---
 
-[← Danh mục tài liệu](README.md)

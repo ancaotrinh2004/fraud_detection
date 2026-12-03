@@ -144,4 +144,3 @@ curl -s -X POST "http://localhost:8080/aspects?action=getTimeseriesAspectValues"
 
 ---
 
-[← Danh mục tài liệu](README.md)
